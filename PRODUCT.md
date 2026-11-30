@@ -42,7 +42,7 @@ A teaching app where every bug is visible in the UI **and** tied to a disabled t
 ## Brand Commitments
 
 - Name: **CampusFest** (fictional).
-- No names, logos, or assets of Solera, Identifix, Navex, or the real host university.
+- No names, logos, or assets of real companies or of the host university.
 - Legible on a projector from the back of a classroom.
 
 ## Evidence on Hand

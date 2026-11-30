@@ -72,7 +72,12 @@ async function loadParticipants() {
     const [, owner, repo, number] = match;
     const comments = await (await get(`https://api.github.com/repos/${owner}/${repo}/issues/${number}/comments?per_page=100`, { api: true })).json();
     for (const comment of comments) {
-      const player = parsePlayer(comment.body.split(/\s/).find(Boolean) ?? '') ?? { user: comment.user.login.toLowerCase(), repo: REPO_NAME };
+      const author = comment.user.login.toLowerCase();
+      const written = parsePlayer(comment.body.split(/\s/).find(Boolean) ?? '');
+      // Si escribieron su nombre ("Leo") en lugar de su usuario, usamos al autor del comentario.
+      const player = written && (written.user === author || written.repo !== REPO_NAME)
+        ? written
+        : { user: author, repo: written?.repo ?? REPO_NAME };
       if (!players.has(player.user)) players.set(player.user, player);
     }
   }
@@ -98,9 +103,29 @@ function runOfficialChecks(dir) {
   });
 }
 
-async function evaluate({ user, repo }) {
+// Encuentra el nombre real del repo: "Campusfest", "campuesfest-" o un nombre distinto.
+// GitHub Pages distingue mayúsculas en la URL, así que necesitamos el nombre exacto.
+async function resolveRepo(user, repo, previous) {
+  if (previous.resolvedRepo) return previous.resolvedRepo;
+  try {
+    const info = await (await get(`https://api.github.com/repos/${user}/${repo}`, { api: true })).json();
+    return info.name;
+  } catch {
+    try {
+      const repos = await (await get(`https://api.github.com/users/${user}/repos?per_page=100&sort=created`, { api: true })).json();
+      const found = repos.find((r) => r.name.toLowerCase() === repo.toLowerCase())
+        ?? repos.find((r) => /camp\w*fest/i.test(r.name));
+      return found?.name ?? repo;
+    } catch {
+      return repo;
+    }
+  }
+}
+
+async function evaluate({ user, repo: requestedRepo }) {
   const previous = state.players[user] ?? {};
-  const result = { user, repo, url: `https://${user}.github.io/${repo}/`, checks: {}, deployed: false, pr: previous.pr ?? false, release: previous.release ?? false };
+  const repo = await resolveRepo(user, requestedRepo, previous);
+  const result = { user, repo, resolvedRepo: repo, url: `https://${user}.github.io/${repo}/`, checks: {}, deployed: false, pr: previous.pr ?? false, release: previous.release ?? false };
   const bust = `?t=${Date.now()}`;
   const base = SOURCE === 'raw' ? `https://raw.githubusercontent.com/${user}/${repo}/main/src/` : `${result.url}`;
 
@@ -109,7 +134,13 @@ async function evaluate({ user, repo }) {
     result.deployed = version.app === 'campusfest';
     result.commit = version.commit;
   } catch {
-    result.deployed = false;
+    // Si su build ya no genera version.json, basta con que el sitio publicado sea CampusFest.
+    try {
+      const html = await (await get(`${result.url}${bust}`)).text();
+      result.deployed = html.includes('CampusFest');
+    } catch {
+      result.deployed = false;
+    }
   }
 
   if (result.deployed || SOURCE === 'raw') {

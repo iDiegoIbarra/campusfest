@@ -11,7 +11,7 @@ Jueves 26 de noviembre de 2026 · 15:50–18:00 · Aula C24 · ~25 alumnos con l
 
 ```powershell
 gh auth login                      # entra con iDiegoIbarra (cuenta personal)
-gh auth status                     # confirma que la cuenta activa NO es *_atsolera
+gh auth status                     # confirma que la cuenta activa es tu cuenta personal
 cd C:\Repos\Personal\taller-github-actions
 gh repo create iDiegoIbarra/campusfest --public --source . --remote origin --push
 gh repo edit iDiegoIbarra/campusfest --template --enable-issues
